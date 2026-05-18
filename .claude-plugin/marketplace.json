@@ -9,7 +9,7 @@
     {
       "name": "mindgap",
       "description": "发呆 — track Claude turn durations, split into wait/tools/user-input time. Backed by hooks that log every UserPromptSubmit/PreToolUse/PostToolUse/Stop.",
-      "path": "./",
+      "source": "./",
       "version": "0.1.0"
     }
   ]
