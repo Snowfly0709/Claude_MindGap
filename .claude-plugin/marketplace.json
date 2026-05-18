@@ -1,0 +1,16 @@
+{
+  "name": "mindgap",
+  "description": "Single-plugin marketplace for mindgap — Claude Code turn-timing tracker.",
+  "owner": {
+    "name": "Snowfly0709",
+    "url": "https://github.com/Snowfly0709"
+  },
+  "plugins": [
+    {
+      "name": "mindgap",
+      "description": "发呆 — track Claude turn durations, split into wait/tools/user-input time. Backed by hooks that log every UserPromptSubmit/PreToolUse/PostToolUse/Stop.",
+      "path": "./",
+      "version": "0.1.0"
+    }
+  ]
+}

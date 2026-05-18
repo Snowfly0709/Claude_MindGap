@@ -1,0 +1,11 @@
+{
+  "name": "mindgap",
+  "description": "发呆 — track how long Claude makes you stare blankly at the screen. Logs per-turn wall time and splits it into Claude-side waiting, tool execution, and time you spent answering its questions.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Snowfly0709",
+    "url": "https://github.com/Snowfly0709"
+  },
+  "homepage": "https://github.com/Snowfly0709/Claude_MindGap",
+  "license": "MIT"
+}
