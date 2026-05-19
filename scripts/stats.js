@@ -20,6 +20,92 @@ const ARCHIVE_PATH = path.join(CLAUDE_DIR, 'mindgap.jsonl.prev');
 
 const USER_INPUT_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
 
+// Flavor: quips, distribution bars, and fun unit conversions for the human
+// reading the report. Pure decoration — never affects numbers or --raw output.
+
+const QUIPS = {
+  philosophical: [
+    'Claude 正在与赛博菩萨对线... 💭',
+    'Pondering the existence of semicolons 🤔',
+    '陷入了存在主义沉思',
+    'Mentally rotating a 4D hypercube...',
+    '正在脑内推演宇宙的尽头 🌌',
+    'Communing with the rubber duck oracle 🦆',
+    '神游太虚 ✨',
+  ],
+  toolHeavy: [
+    '化身命令行武僧 🥋',
+    'Bash-fu intensifies',
+    '工具人之魂熊熊燃烧 🔥',
+    'Tool belt at maximum capacity 🛠️',
+    'Read 了一整个图书馆 📚',
+    '十指如飞，键盘冒烟 ⌨️',
+  ],
+  lightning: [
+    '光速思考者 ⚡',
+    'Quick on the draw 🤠',
+    '闪电侠都跟不上',
+    '脑回路开了 5G ⚡',
+    'Thoughts faster than fiber',
+    '电光石火之间 ✨',
+  ],
+  marathon: [
+    '马拉松级走神 🏃',
+    '深度禅修中 🧘',
+    'Going the distance...',
+    'Claude 进入了贤者模式 ✨',
+    '在心流中遨游 🌊',
+    'Patience, young padawan 🪐',
+  ],
+  balanced: [
+    '今日发呆指数：稳定 📊',
+    'Claude 正在好好工作 ✨',
+    '全自动赛博工友 🤖',
+    'Just another day in the model mines ⛏️',
+    '人机配合，天衣无缝 🤝',
+    '岁月静好，赛博安宁 🍵',
+  ],
+};
+
+function pickQuip(meta) {
+  const { totalTurn, totalWait, totalAuto, meanTurn, maxTurn } = meta;
+  let category;
+  if (maxTurn > 300) category = 'marathon';
+  else if (meanTurn > 0 && meanTurn < 10) category = 'lightning';
+  else if (totalTurn > 0 && totalWait / totalTurn > 0.7) category = 'philosophical';
+  else if (totalTurn > 0 && totalAuto / totalTurn > 0.5) category = 'toolHeavy';
+  else category = 'balanced';
+  const pool = QUIPS[category];
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function renderBar(value, total, width = 26) {
+  const ratio = total > 0 ? Math.min(1, value / total) : 0;
+  const filled = Math.round(ratio * width);
+  const empty = Math.max(0, width - filled);
+  const pct = (ratio * 100).toFixed(1);
+  return `${'█'.repeat(filled)}${'░'.repeat(empty)} ${pct.padStart(5)}%`;
+}
+
+function trim1(n) {
+  return n >= 10 ? n.toFixed(0) : n.toFixed(1);
+}
+
+function funnyConversions(waitSeconds) {
+  if (waitSeconds <= 0) return null;
+  const slacks = waitSeconds / 60;     // 摸鱼一次 ≈ 60s
+  const shorts = waitSeconds / 15;     // 短视频 ≈ 15s
+  const coffee = waitSeconds / 240;    // 一杯咖啡 ≈ 4min
+  const anime  = waitSeconds / 1440;   // 一集番剧 ≈ 24min
+  const parts = [
+    `🐟 摸鱼 ×${trim1(slacks)}`,
+    `📱 短视频 ×${trim1(shorts)}`,
+    `☕ 咖啡 ×${trim1(coffee)}`,
+  ];
+  if (anime >= 0.1) parts.push(`🍙 番剧 ×${trim1(anime)}`);
+  return parts.join(' / ');
+}
+
 function parseArgs(argv) {
   const out = { all: false, raw: false, session: null, since: null, includeArchive: false, help: false };
   for (let i = 0; i < argv.length; i++) {
@@ -187,6 +273,26 @@ function main() {
   const shown = args.all ? complete : complete.slice(-20);
   const sessions = new Set(complete.map((t) => t.session));
 
+  const durations = complete.map((t) => t.turnDuration);
+  const waits = complete.map((t) => t.waitTime);
+  const autos = complete.map((t) => t.autoToolTime);
+  const userQs = complete.map((t) => t.userInputTime);
+  const sum = (arr) => arr.reduce((a, b) => a + b, 0);
+  const totalTurn = sum(durations);
+  const totalWait = sum(waits);
+  const totalAuto = sum(autos);
+  const totalUserQ = sum(userQs);
+
+  const quip = pickQuip({
+    totalTurn,
+    totalWait,
+    totalAuto,
+    meanTurn: durations.length ? totalTurn / durations.length : 0,
+    maxTurn: durations.length ? Math.max(...durations) : 0,
+  });
+  console.log(`💭 ${quip}`);
+  console.log();
+
   console.log(`Log: ${LOG_PATH}${args.includeArchive ? ' (+ archive)' : ''}`);
   console.log(`Sessions: ${sessions.size}   Turns: ${complete.length}   Showing: ${shown.length}`);
   console.log();
@@ -200,17 +306,24 @@ function main() {
     console.log(`${fmtTs(t.start).padEnd(15)}  ${sid.padEnd(8)}  ${fmtDur(t.turnDuration)}  ${fmtDur(t.waitTime)}  ${fmtDur(t.autoToolTime)}  ${fmtDur(t.userInputTime)}  ${toolsStr}`);
   }
 
-  const durations = complete.map((t) => t.turnDuration);
-  const waits = complete.map((t) => t.waitTime);
-  const autos = complete.map((t) => t.autoToolTime);
-  const userQs = complete.map((t) => t.userInputTime);
-
   console.log();
   console.log('Aggregate over ALL completed turns in scope:');
   console.log(statsLine('turn duration', durations));
   console.log(statsLine('Claude wait', waits));
   console.log(statsLine('auto tools', autos));
   console.log(statsLine('user-input tools', userQs));
+
+  console.log();
+  console.log('📊 时间分布 (按总 turn 时长占比):');
+  console.log(`    wait ${renderBar(totalWait, totalTurn)}`);
+  console.log(`    auto ${renderBar(totalAuto, totalTurn)}`);
+  console.log(`    user ${renderBar(totalUserQ, totalTurn)}`);
+
+  const conv = funnyConversions(totalWait);
+  if (conv) {
+    console.log();
+    console.log(`💡 Claude wait 累计 ${fmtDur(totalWait).trim()} ≈ ${conv}`);
+  }
 
   const toolTotals = {};
   for (const t of complete) {
